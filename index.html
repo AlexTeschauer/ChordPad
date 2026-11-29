@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Leadsheet App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  --bg: #0b1120; --bg-panel: rgba(15,23,42,0.7); --bg-input: #1e293b; --bg-cell: #0f172a; --bg-cell-filled: #1a2332;
+  --border: #1e293b; --border-strong: #334155; --text: #e2e8f0; --text-muted: #64748b; --text-subtle: #94a3b8; --text-placeholder: #475569;
+  --accent: #3b82f6; --accent-glow: rgba(59,130,246,0.1); --bg-section: rgba(99,102,241,0.12); --shadow: rgba(0,0,0,0.4); --panel-blur: blur(16px);
+}
+body.light {
+  --bg: #f1f5f9; --bg-panel: rgba(255,255,255,0.75); --bg-input: #e2e8f0; --bg-cell: #fff; --bg-cell-filled: #f1f5f9;
+  --border: #e2e8f0; --border-strong: #cbd5e1; --text: #0f172a; --text-muted: #94a3b8; --text-subtle: #64748b; --text-placeholder: #94a3b8;
+  --accent: #2563eb; --accent-glow: rgba(37,99,235,0.08); --bg-section: rgba(99,102,241,0.08); --shadow: rgba(0,0,0,0.08); --panel-blur: blur(16px);
+}
+
+body { background: var(--bg); color: var(--text); font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; min-height: 100vh; transition: background 0.3s, color 0.3s; -webkit-font-smoothing: antialiased; }
+#root { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+.panel { background: var(--bg-panel); backdrop-filter: var(--panel-blur); border: 1px solid var(--border-strong); border-radius: 14px; padding: 24px; margin-bottom: 16px; box-shadow: 0 4px 24px var(--shadow); transition: background 0.3s, border-color 0.3s, box-shadow 0.3s; }
+
+.title-input { width: 100%; font-family: 'Inter', sans-serif; font-size: 26px; font-weight: 700; background: transparent; border: none; border-bottom: 2px solid var(--border-strong); color: var(--text); padding: 10px 0; margin-bottom: 20px; outline: none; letter-spacing: -0.03em; transition: border-color 0.2s, color 0.3s; }
+.title-input:focus { border-bottom-color: var(--accent); }
+.title-input::placeholder { color: var(--text-placeholder); }
+
+.toolbar { display: flex; flex-direction: column; gap: 12px; }
+.toolbar-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end; }
+.group { display: flex; flex-direction: column; gap: 6px; }
+.group-label { font-size: 10px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.08em; }
+.row { display: flex; gap: 6px; align-items: center; }
+
+button { padding: 7px 16px; border: none; border-radius: 8px; font-family: 'Inter', sans-serif; font-weight: 600; font-size: 12px; cursor: pointer; transition: background 0.15s, opacity 0.15s; }
+button:hover:not(:disabled) { opacity: 0.85; }
+button:active:not(:disabled) { opacity: 0.7; }
+button:disabled { opacity: 0.3; cursor: not-allowed; }
+.btn-indigo { background: #6366f1; color: #fff; }
+.btn-mode-view { background: #475569; color: #fff; }
+.btn-mode-edit { background: #22c55e; color: #fff; }
+.btn-icon { background: var(--bg-input); color: var(--text-subtle); padding: 7px 10px; font-size: 16px; border: 1px solid var(--border-strong); border-radius: 8px; transition: background 0.3s, color 0.3s, border-color 0.3s; }
+.btn-icon:hover:not(:disabled) { color: var(--text); }
+
+.seg-group { display: inline-flex; align-items: center; }
+.seg { padding: 7px 12px; border: 1px solid var(--border-strong); font-family: 'Inter', sans-serif; font-weight: 600; font-size: 12px; cursor: pointer; background: var(--bg-input); color: var(--text); transition: background 0.15s, color 0.15s; border-radius: 0; }
+.seg:first-child { border-radius: 8px 0 0 8px; }
+.seg:last-child { border-radius: 0 8px 8px 0; }
+.seg:not(:first-child) { border-left: none; }
+.seg:hover:not(:disabled):not(.seg-val) { background: var(--accent); color: #fff; border-color: var(--accent); }
+.seg:hover:not(:disabled):not(.seg-val) + .seg { border-left-color: transparent; }
+.seg:disabled { opacity: 0.3; cursor: not-allowed; }
+.seg-val { cursor: default; color: var(--text-subtle); min-width: 36px; text-align: center; }
+.seg-val.pos { color: #4ade80; }
+.seg-val.neg { color: #f87171; }
+.seg-solo { border-radius: 8px; margin-left: 6px; border: 1px solid var(--border-strong); }
+.seg-solo:hover:not(:disabled) { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+.input-sm { padding: 7px 10px; background: var(--bg-input); border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; outline: none; width: 64px; transition: background 0.3s, border-color 0.2s, color 0.3s; }
+.input-sm:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+
+.badge { padding: 7px 14px; background: var(--bg-input); border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text-subtle); font-size: 12px; font-weight: 600; white-space: nowrap; transition: background 0.3s, border-color 0.3s, color 0.3s; }
+.badge.hl { color: var(--accent); border-color: var(--accent); }
+
+.ml-auto { margin-left: auto; }
+
+.grid-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; margin-top: 12px; box-shadow: 0 2px 12px var(--shadow); transition: border-color 0.3s, box-shadow 0.3s; }
+table { border-collapse: collapse; width: 100%; }
+td { border: 1px solid var(--border); text-align: center; height: 56px; background: var(--bg-cell); transition: background 0.3s, border-color 0.3s; }
+td.filled { background: var(--bg-cell-filled); }
+td.ts { border-left: 3px solid var(--accent); }
+td.te { border-right: 3px solid var(--accent); }
+td.section-label { background: var(--bg-section); }
+td.section-label input { font-weight: 700; font-size: 16px; color: var(--accent); }
+td input { width: 100%; height: 100%; text-align: center; font-weight: 600; font-family: 'Inter', sans-serif; background: transparent; border: none; outline: none; color: var(--text); padding: 4px; transition: color 0.3s; }
+td input:focus { background: var(--accent-glow); }
+
+.import-textarea { width: 100%; min-height: 160px; padding: 14px; background: var(--bg-input); border: 1px solid var(--border-strong); border-radius: 12px; color: var(--text); font-family: 'Inter', monospace; font-size: 13px; outline: none; margin-bottom: 10px; resize: vertical; transition: background 0.3s, border-color 0.3s, color 0.3s; }
+.import-textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+
+.song-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.song-item:last-child { border-bottom: none; }
+.btn-red { background: #ef4444; color: #fff; }
+.btn-sm { padding: 5px 12px; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+const SHARP = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const FLAT  = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+
+const noteIndex = (note) => { const s = SHARP.indexOf(note); return s !== -1 ? s : FLAT.indexOf(note); };
+const keyName = (idx, useFlats) => { const s = useFlats ? FLAT : SHARP; return `${s[((idx % 12) + 12) % 12]} / ${s[(((idx + 9) % 12) + 12) % 12]}m`; };
+
+const parseChord = (chord) => { const m = chord.match(/^([A-G][#b]?)(.*)/); return m ? { root: m[1], ext: m[2] } : null; };
+
+const transposeNote = (note, semitones, useFlats) => {
+  const idx = noteIndex(note);
+  if (idx === -1) return note;
+  return (useFlats ? FLAT : SHARP)[((idx + semitones) % 12 + 12) % 12];
+};
+
+const transposeChord = (chord, semitones, useFlats) => {
+  if (!chord?.trim()) return chord;
+  if (chord.includes('/')) return chord.split('/').map(p => transposeChord(p.trim(), semitones, useFlats)).join('/');
+  const p = parseChord(chord);
+  return p ? transposeNote(p.root, semitones, useFlats) + p.ext : chord;
+};
+
+const parseImport = (text) => {
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  if (lines.length < 2) return null;
+  const h = lines[0].split('|').map(s => s.trim());
+  const ki = noteIndex(h[3] || 'C');
+  const sections = [];
+  let current = null;
+  for (let i = 1; i < lines.length; i++) {
+    const label = lines[i].match(/^\[([^\]]+)\]$/);
+    if (label) {
+      current = { label: label[1], chordRows: [] };
+      sections.push(current);
+    } else if (current) {
+      current.chordRows.push(lines[i].split('|').map(m => m.trim()).filter(Boolean));
+    }
+  }
+  return sections.length ? { title: h[0] || '', tempo: parseInt((h[1]||'').replace('T','')) || 120, beatDivision: parseInt((h[2]||'').replace('B','')) || 1, keyIdx: ki === -1 ? 0 : ki, sections } : null;
+};
+
+const isLabel = (s) => /^\[.+\]$/.test(s);
+const isChord = (s) => /^[A-G]/.test(s);
+const makeGrid = (rows, cols) => Array.from({ length: rows }, () => Array(cols).fill(''));
+
+function App() {
+  const [title, setTitle] = useState('');
+  const [keyIdx, setKeyIdx] = useState(0);
+  const [tempo, setTempo] = useState(120);
+  const [capo, setCapo] = useState(0);
+  const [cells, setCells] = useState(makeGrid(8, 4));
+  const [columns, setColumns] = useState(4);
+  const [beatDivision, setBeatDivision] = useState(1);
+  const [editMode, setEditMode] = useState(true);
+  const [steps, setSteps] = useState(0);
+  const [useFlats, setUseFlats] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [importText, setImportText] = useState('');
+  const [dark, setDark] = useState(true);
+  const [showSongs, setShowSongs] = useState(false);
+  const [showExport, setShowExport] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
+  const [songs, setSongs] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('leadsheet-songs')) || []; }
+    catch { return []; }
+  });
+
+  const toggleTheme = () => {
+    const next = !dark;
+    setDark(next);
+    document.body.classList.toggle('light', !next);
+  };
+
+  const updateCell = (r, c, v) => setCells(prev => prev.map((row, i) => i === r ? row.map((cell, j) => j === c ? v : cell) : row));
+  const normalizeCell = (r, c) => setCells(prev => prev.map((row, i) => i === r ? row.map((cell, j) => j === c ? transposeChord(cell, 0, useFlats) : cell) : row));
+
+  const transposeAll = (dir) => {
+    setKeyIdx(k => ((k + dir) % 12 + 12) % 12);
+    setSteps(s => s + dir);
+    setCells(prev => prev.map(row => row.map(c => transposeChord(c, dir, useFlats))));
+  };
+
+  const toggleFlats = () => {
+    const next = !useFlats;
+    setUseFlats(next);
+    setCells(prev => prev.map(row => row.map(c => transposeChord(c, 0, next))));
+  };
+
+  const doubleBeatDiv = () => {
+    if (beatDivision >= 4) return;
+    setCells(prev => prev.map(row => row.flatMap(c => [c, ''])));
+    setColumns(c => c * 2);
+    setBeatDivision(b => b * 2);
+  };
+
+  const halveBeatDiv = () => {
+    if (beatDivision <= 1) return;
+    setCells(prev => prev.map(row => {
+      const merged = [];
+      for (let i = 0; i < row.length; i += 2) merged.push(row[i] || row[i + 1] || '');
+      return merged;
+    }));
+    setColumns(c => c / 2);
+    setBeatDivision(b => b / 2);
+  };
+
+  const addMeasure = () => {
+    if (columns / beatDivision >= 6) return;
+    setCells(prev => prev.map(row => [...row, ...Array(beatDivision).fill('')]));
+    setColumns(c => c + beatDivision);
+  };
+
+  const removeMeasure = () => {
+    if (columns / beatDivision <= 4) return;
+    setCells(prev => prev.map(row => row.slice(0, -beatDivision)));
+    setColumns(c => c - beatDivision);
+  };
+
+  const addRow = () => setCells(prev => [...prev, Array(columns).fill('')]);
+  const removeRow = () => { if (cells.length > 1) setCells(prev => prev.slice(0, -1)); };
+
+  const doImport = () => {
+    const parsed = parseImport(importText);
+    if (!parsed) return;
+    setTitle(parsed.title);
+    setTempo(parsed.tempo);
+    setBeatDivision(parsed.beatDivision);
+    setKeyIdx(parsed.keyIdx);
+    setSteps(0);
+    const bd = parsed.beatDivision;
+    let maxMeasures = 0;
+    parsed.sections.forEach(s => s.chordRows.forEach(row => { maxMeasures = Math.max(maxMeasures, row.length); }));
+    const totalCols = maxMeasures * bd;
+    const gridRows = [];
+    parsed.sections.forEach(s => {
+      const labelRow = Array(totalCols).fill('');
+      labelRow[0] = `[${s.label}]`;
+      gridRows.push(labelRow);
+      s.chordRows.forEach(measures => {
+        const chordRow = Array(totalCols).fill('');
+        measures.forEach((m, i) => {
+          const beats = m.split(/\s+/).filter(Boolean);
+          beats.forEach((ch, j) => { if (ch !== '.' && i * bd + j < totalCols) chordRow[i * bd + j] = ch; });
+        });
+        gridRows.push(chordRow);
+      });
+    });
+    while (gridRows.length < 8) gridRows.push(Array(totalCols).fill(''));
+    setCells(gridRows);
+    setColumns(totalCols);
+    setShowImport(false);
+  };
+
+  const saveSong = () => {
+    const song = { id: Date.now(), title: title || 'Ohne Titel', keyIdx, tempo, capo, cells, columns, beatDivision, useFlats, steps };
+    const updated = [song, ...songs.filter(s => s.title !== song.title)];
+    setSongs(updated);
+    try { localStorage.setItem('leadsheet-songs', JSON.stringify(updated)); } catch {}
+    setJustSaved(true);
+    setTimeout(() => setJustSaved(false), 1500);
+  };
+
+  const loadSong = (song) => {
+    setTitle(song.title); setKeyIdx(song.keyIdx); setTempo(song.tempo); setCapo(song.capo || 0);
+    setCells(song.cells); setColumns(song.columns); setBeatDivision(song.beatDivision);
+    setUseFlats(song.useFlats || false); setSteps(song.steps || 0); setShowSongs(false);
+  };
+
+  const deleteSong = (id) => {
+    const updated = songs.filter(s => s.id !== id);
+    setSongs(updated);
+    try { localStorage.setItem('leadsheet-songs', JSON.stringify(updated)); } catch {}
+  };
+
+  const exportSong = () => {
+    const key = (useFlats ? FLAT : SHARP)[((keyIdx % 12) + 12) % 12];
+    let text = `${title || 'Ohne Titel'}|T${tempo}|B${beatDivision}|${key}\n`;
+    cells.forEach(row => {
+      if (isLabel(row[0] || '')) {
+        text += `[${row[0].slice(1, -1)}]\n`;
+      } else {
+        const measures = [];
+        for (let i = 0; i < row.length; i += beatDivision) {
+          const beats = row.slice(i, i + beatDivision).map(b => b || (beatDivision > 1 ? '.' : ''));
+          const hasChord = beats.some(b => b !== '.');
+          if (hasChord) measures.push(beats.join(' '));
+        }
+        if (measures.length > 0) text += measures.join(' | ') + '\n';
+      }
+    });
+    return text.trim();
+  };
+
+  const currentKey = keyName(keyIdx, useFlats);
+  const displayKey = keyName(((keyIdx + capo) % 12 + 12) % 12, useFlats);
+  const fontSize = beatDivision === 1 ? '20px' : beatDivision === 2 ? '16px' : '13px';
+
+  return (
+    <>
+      <div className="panel">
+        <input className="title-input" value={title} onChange={e => setTitle(e.target.value)} placeholder="Song-Titel" readOnly={!editMode} />
+        <div className="toolbar">
+          <div className="toolbar-row">
+            <div className="group">
+              <div className="group-label">Transponieren</div>
+              <div className="row">
+                <div className="seg-group">
+                  <button className="seg" onClick={() => transposeAll(1)}>+</button>
+                  <span className={`seg seg-val ${steps > 0 ? 'pos' : steps < 0 ? 'neg' : ''}`}>{steps > 0 ? `+${steps}` : steps}</span>
+                  <button className="seg" onClick={() => transposeAll(-1)}>-</button>
+                </div>
+                <button className="seg seg-solo" onClick={toggleFlats}>{useFlats ? '♯' : '♭'}</button>
+              </div>
+            </div>
+            <div className="group">
+              <div className="group-label">Tonart</div>
+              <div className="badge">{currentKey}</div>
+            </div>
+            <div className="group">
+              <div className="group-label">Kapodaster</div>
+              <input type="number" className="input-sm" min="0" max="12" value={capo} onChange={e => setCapo(parseInt(e.target.value) || 0)} readOnly={!editMode} />
+            </div>
+            {capo > 0 && <div className="group"><div className="group-label">Klingt wie</div><div className="badge hl">{displayKey}</div></div>}
+            <div className="group">
+              <div className="group-label">Tempo</div>
+              <input type="number" className="input-sm" style={{width: '72px'}} min="40" max="300" value={tempo} onChange={e => setTempo(parseInt(e.target.value) || 120)} readOnly={!editMode} />
+            </div>
+            <div className="row ml-auto" style={{gap: '8px'}}>
+              <button className="btn-icon" onClick={toggleTheme} title={dark ? 'Helles Design' : 'Dunkles Design'}>{dark ? '☀' : '☽'}</button>
+              <button className={editMode ? 'btn-mode-view' : 'btn-mode-edit'} onClick={() => setEditMode(!editMode)}>{editMode ? 'Anzeigen' : 'Bearbeiten'}</button>
+            </div>
+          </div>
+          {editMode && <div className="toolbar-row">
+            <div className="group">
+              <div className="group-label">Teilung</div>
+              <div className="seg-group">
+                <button className="seg" onClick={doubleBeatDiv} disabled={beatDivision >= 4}>&divide;2</button>
+                <span className="seg seg-val">{beatDivision === 1 ? '1/1' : `1/${beatDivision}`}</span>
+                <button className="seg" onClick={halveBeatDiv} disabled={beatDivision <= 1}>&times;2</button>
+              </div>
+            </div>
+            <div className="group">
+              <div className="group-label">Takte</div>
+              <div className="seg-group">
+                <button className="seg" onClick={addMeasure} disabled={columns / beatDivision >= 6}>+</button>
+                <span className="seg seg-val">{Math.floor(columns / beatDivision)}</span>
+                <button className="seg" onClick={removeMeasure} disabled={columns / beatDivision <= 4}>-</button>
+              </div>
+            </div>
+            <div className="group">
+              <div className="group-label">Zeilen</div>
+              <div className="seg-group">
+                <button className="seg" onClick={addRow}>+</button>
+                <span className="seg seg-val">{cells.length}</span>
+                <button className="seg" onClick={removeRow} disabled={cells.length <= 1}>-</button>
+              </div>
+            </div>
+          </div>}
+        </div>
+        <div style={{marginTop: '14px', display: 'flex', flexWrap: 'wrap', gap: '8px'}}>
+          <button className="btn-indigo" onClick={saveSong} style={justSaved ? {background: '#22c55e'} : {}}>{justSaved ? 'Gespeichert!' : 'Speichern'}</button>
+          <button className="btn-indigo" onClick={() => setShowSongs(!showSongs)}>{showSongs ? 'Songs ausblenden' : `Songs${songs.length ? ` (${songs.length})` : ''}`}</button>
+          <button className="btn-indigo" onClick={() => setShowImport(!showImport)}>{showImport ? 'Import ausblenden' : 'Import'}</button>
+          <button className="btn-indigo" onClick={() => setShowExport(!showExport)}>{showExport ? 'Export ausblenden' : 'Export'}</button>
+        </div>
+      </div>
+
+      {showSongs && <div className="panel">
+        {songs.length === 0 ? <div style={{color: 'var(--text-muted)', fontSize: '13px'}}>Keine Songs gespeichert</div> :
+          songs.map(s => (
+            <div key={s.id} className="song-item">
+              <span style={{fontWeight: 600}}>{s.title}</span>
+              <div style={{display: 'flex', gap: '6px'}}>
+                <button className="btn-indigo btn-sm" onClick={() => loadSong(s)}>Laden</button>
+                <button className="btn-red btn-sm" onClick={() => deleteSong(s.id)}>Löschen</button>
+              </div>
+            </div>
+          ))
+        }
+      </div>}
+
+      {showImport && <div className="panel">
+        <textarea className="import-textarea" value={importText} onChange={e => setImportText(e.target.value)} placeholder={'Song|T120|B2|G\n[Verse]\nG | Cm7 | F'} />
+        <button className="btn-indigo" onClick={doImport}>Einlesen</button>
+      </div>}
+
+      {showExport && <div className="panel">
+        <textarea className="import-textarea" value={exportSong()} readOnly />
+        <button className="btn-indigo" onClick={() => navigator.clipboard.writeText(exportSong())}>Kopieren</button>
+      </div>}
+
+
+      <div className="grid-wrap">
+        <table><tbody>
+          {cells.map((row, ri) => {
+            const labelRow = isLabel(row[0] || '');
+            return (
+              <tr key={ri}>
+                {row.map((cell, ci) => {
+                  const ms = Math.floor(ci / beatDivision) * beatDivision;
+                  const measureFilled = !labelRow && isChord(row[ms] || '');
+                  return (
+                    <td key={ci} className={[labelRow ? 'section-label' : (cell || measureFilled) && 'filled', ci % beatDivision === 0 && 'ts', (ci === columns - 1 || (ci + 1) % beatDivision === 0) && 'te'].filter(Boolean).join(' ')} style={{width: `${100 / columns}%`}}>
+                      <input value={isLabel(cell) ? cell.slice(1, -1) : cell} onChange={e => updateCell(ri, ci, isLabel(cell) ? `[${e.target.value}]` : e.target.value)} onBlur={() => !isLabel(cell) && normalizeCell(ri, ci)} readOnly={!editMode} style={{fontSize}} />
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody></table>
+      </div>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
