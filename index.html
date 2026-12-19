@@ -78,7 +78,7 @@ td.filled { background: var(--bg-cell-filled); }
 td.ts { border-left: 3px solid var(--accent); }
 td.te { border-right: 3px solid var(--accent); }
 td.section-label { background: var(--bg-section); }
-td.section-label input { font-weight: 700; font-size: 16px; color: var(--accent); }
+td.section-label input { font-weight: 700; font-size: 16px; color: var(--accent); text-align: left; padding-left: 12px; }
 td input { width: 100%; height: 100%; text-align: center; font-weight: 600; font-family: 'Inter', sans-serif; background: transparent; border: none; outline: none; color: var(--text); padding: 4px; transition: color 0.3s; }
 td input:focus { background: var(--accent-glow); }
 
@@ -133,7 +133,7 @@ const parseImport = (text) => {
       current.chordRows.push(lines[i].split('|').map(m => m.trim()).filter(Boolean));
     }
   }
-  return sections.length ? { title: h[0] || '', tempo: parseInt((h[1]||'').replace('T','')) || 120, beatDivision: parseInt((h[2]||'').replace('B','')) || 1, keyIdx: ki === -1 ? 0 : ki, sections } : null;
+  return sections.length ? { title: h[0] || '', tempo: parseInt((h[1]||'').replace('T','')) || 120, beatDivision: parseInt((h[2]||'').replace('B','')) || 1, keyIdx: ki === -1 ? 0 : ki, timeSig: h[4] || '4/4', sections } : null;
 };
 
 const isLabel = (s) => /^\[.+\]$/.test(s);
@@ -151,6 +151,7 @@ function App() {
   const [editMode, setEditMode] = useState(true);
   const [steps, setSteps] = useState(0);
   const [useFlats, setUseFlats] = useState(false);
+  const [timeSig, setTimeSig] = useState('4/4');
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState('');
   const [dark, setDark] = useState(true);
@@ -183,22 +184,61 @@ function App() {
     setCells(prev => prev.map(row => row.map(c => transposeChord(c, 0, next))));
   };
 
+  const getDivSteps = (ts) => {
+    switch(ts) {
+      case '3/4': return [1, 3];
+      case '6/8': return [1, 2, 6];
+      case '2/4': return [1, 2];
+      default: return [1, 2, 4];
+    }
+  };
+
+  const changeTimeSig = (newTs) => {
+    if (beatDivision > 1) {
+      const measures = columns / beatDivision;
+      setCells(prev => prev.map(row => {
+        const merged = [];
+        for (let i = 0; i < row.length; i += beatDivision) {
+          let val = '';
+          for (let j = 0; j < beatDivision; j++) { if (row[i + j]) { val = row[i + j]; break; } }
+          merged.push(val);
+        }
+        return merged;
+      }));
+      setColumns(measures);
+      setBeatDivision(1);
+    }
+    setTimeSig(newTs);
+  };
+
   const doubleBeatDiv = () => {
-    if (beatDivision >= 4) return;
-    setCells(prev => prev.map(row => row.flatMap(c => [c, ''])));
-    setColumns(c => c * 2);
-    setBeatDivision(b => b * 2);
+    const steps = getDivSteps(timeSig);
+    const curIdx = steps.indexOf(beatDivision);
+    if (curIdx === -1 || curIdx >= steps.length - 1) return;
+    const next = steps[curIdx + 1];
+    const ratio = next / beatDivision;
+    setCells(prev => prev.map(row => row.flatMap(c => { const a = [c]; for (let k = 1; k < ratio; k++) a.push(''); return a; })));
+    setColumns(c => c * ratio);
+    setBeatDivision(next);
   };
 
   const halveBeatDiv = () => {
-    if (beatDivision <= 1) return;
-    setCells(prev => prev.map(row => {
+    const steps = getDivSteps(timeSig);
+    const curIdx = steps.indexOf(beatDivision);
+    if (curIdx <= 0) return;
+    const prev = steps[curIdx - 1];
+    const ratio = beatDivision / prev;
+    setCells(prevCells => prevCells.map(row => {
       const merged = [];
-      for (let i = 0; i < row.length; i += 2) merged.push(row[i] || row[i + 1] || '');
+      for (let i = 0; i < row.length; i += ratio) {
+        let val = '';
+        for (let j = 0; j < ratio; j++) { if (row[i + j]) { val = row[i + j]; break; } }
+        merged.push(val);
+      }
       return merged;
     }));
-    setColumns(c => c / 2);
-    setBeatDivision(b => b / 2);
+    setColumns(c => c / ratio);
+    setBeatDivision(prev);
   };
 
   const addMeasure = () => {
@@ -223,6 +263,7 @@ function App() {
     setTempo(parsed.tempo);
     setBeatDivision(parsed.beatDivision);
     setKeyIdx(parsed.keyIdx);
+    setTimeSig(parsed.timeSig || '4/4');
     setSteps(0);
     const bd = parsed.beatDivision;
     let maxMeasures = 0;
@@ -249,7 +290,7 @@ function App() {
   };
 
   const saveSong = () => {
-    const song = { id: Date.now(), title: title || 'Ohne Titel', keyIdx, tempo, capo, cells, columns, beatDivision, useFlats, steps };
+    const song = { id: Date.now(), title: title || 'Ohne Titel', keyIdx, tempo, capo, cells, columns, beatDivision, useFlats, steps, timeSig };
     const updated = [song, ...songs.filter(s => s.title !== song.title)];
     setSongs(updated);
     try { localStorage.setItem('leadsheet-songs', JSON.stringify(updated)); } catch {}
@@ -260,7 +301,7 @@ function App() {
   const loadSong = (song) => {
     setTitle(song.title); setKeyIdx(song.keyIdx); setTempo(song.tempo); setCapo(song.capo || 0);
     setCells(song.cells); setColumns(song.columns); setBeatDivision(song.beatDivision);
-    setUseFlats(song.useFlats || false); setSteps(song.steps || 0); setShowSongs(false);
+    setUseFlats(song.useFlats || false); setSteps(song.steps || 0); setTimeSig(song.timeSig || '4/4'); setShowSongs(false);
   };
 
   const deleteSong = (id) => {
@@ -271,7 +312,7 @@ function App() {
 
   const exportSong = () => {
     const key = (useFlats ? FLAT : SHARP)[((keyIdx % 12) + 12) % 12];
-    let text = `${title || 'Ohne Titel'}|T${tempo}|B${beatDivision}|${key}\n`;
+    let text = `${title || 'Ohne Titel'}|T${tempo}|B${beatDivision}|${key}|${timeSig}\n`;
     cells.forEach(row => {
       if (isLabel(row[0] || '')) {
         text += `[${row[0].slice(1, -1)}]\n`;
@@ -290,7 +331,13 @@ function App() {
 
   const currentKey = keyName(keyIdx, useFlats);
   const displayKey = keyName(((keyIdx + capo) % 12 + 12) % 12, useFlats);
-  const fontSize = beatDivision === 1 ? '20px' : beatDivision === 2 ? '16px' : '13px';
+  const fontSize = columns <= 4 ? '20px' : columns <= 8 ? '16px' : columns <= 12 ? '14px' : columns <= 16 ? '13px' : '11px';
+  const divSteps = getDivSteps(timeSig);
+  const divIdx = divSteps.indexOf(beatDivision);
+  const canDiv = divIdx >= 0 && divIdx < divSteps.length - 1;
+  const canMerge = divIdx > 0;
+  const divRatio = canDiv ? divSteps[divIdx + 1] / divSteps[divIdx] : 2;
+  const mergeRatio = canMerge ? divSteps[divIdx] / divSteps[divIdx - 1] : 2;
 
   return (
     <>
@@ -314,6 +361,15 @@ function App() {
               <div className="badge">{currentKey}</div>
             </div>
             <div className="group">
+              <div className="group-label">Taktart</div>
+              <select className="input-sm" value={timeSig} onChange={e => changeTimeSig(e.target.value)} disabled={!editMode} style={{width: '64px', cursor: 'pointer'}}>
+                <option value="4/4">4/4</option>
+                <option value="3/4">3/4</option>
+                <option value="6/8">6/8</option>
+                <option value="2/4">2/4</option>
+              </select>
+            </div>
+            <div className="group">
               <div className="group-label">Kapodaster</div>
               <input type="number" className="input-sm" min="0" max="12" value={capo} onChange={e => setCapo(parseInt(e.target.value) || 0)} readOnly={!editMode} />
             </div>
@@ -331,9 +387,9 @@ function App() {
             <div className="group">
               <div className="group-label">Teilung</div>
               <div className="seg-group">
-                <button className="seg" onClick={doubleBeatDiv} disabled={beatDivision >= 4}>&divide;2</button>
+                <button className="seg" onClick={doubleBeatDiv} disabled={!canDiv}>&divide;{divRatio}</button>
                 <span className="seg seg-val">{beatDivision === 1 ? '1/1' : `1/${beatDivision}`}</span>
-                <button className="seg" onClick={halveBeatDiv} disabled={beatDivision <= 1}>&times;2</button>
+                <button className="seg" onClick={halveBeatDiv} disabled={!canMerge}>&times;{mergeRatio}</button>
               </div>
             </div>
             <div className="group">
@@ -366,9 +422,8 @@ function App() {
         {songs.length === 0 ? <div style={{color: 'var(--text-muted)', fontSize: '13px'}}>Keine Songs gespeichert</div> :
           songs.map(s => (
             <div key={s.id} className="song-item">
-              <span style={{fontWeight: 600}}>{s.title}</span>
+              <span style={{fontWeight: 600, cursor: 'pointer'}} onClick={() => loadSong(s)}>{s.title}</span>
               <div style={{display: 'flex', gap: '6px'}}>
-                <button className="btn-indigo btn-sm" onClick={() => loadSong(s)}>Laden</button>
                 <button className="btn-red btn-sm" onClick={() => deleteSong(s.id)}>Löschen</button>
               </div>
             </div>
@@ -393,12 +448,16 @@ function App() {
             const labelRow = isLabel(row[0] || '');
             return (
               <tr key={ri}>
-                {row.map((cell, ci) => {
+                {labelRow ? (
+                  <td className="section-label ts te" colSpan={columns}>
+                    <input value={row[0].slice(1, -1)} onChange={e => updateCell(ri, 0, `[${e.target.value}]`)} readOnly={!editMode} style={{fontSize}} />
+                  </td>
+                ) : row.map((cell, ci) => {
                   const ms = Math.floor(ci / beatDivision) * beatDivision;
-                  const measureFilled = !labelRow && isChord(row[ms] || '');
+                  const measureFilled = isChord(row[ms] || '');
                   return (
-                    <td key={ci} className={[labelRow ? 'section-label' : (cell || measureFilled) && 'filled', ci % beatDivision === 0 && 'ts', (ci === columns - 1 || (ci + 1) % beatDivision === 0) && 'te'].filter(Boolean).join(' ')} style={{width: `${100 / columns}%`}}>
-                      <input value={isLabel(cell) ? cell.slice(1, -1) : cell} onChange={e => updateCell(ri, ci, isLabel(cell) ? `[${e.target.value}]` : e.target.value)} onBlur={() => !isLabel(cell) && normalizeCell(ri, ci)} readOnly={!editMode} style={{fontSize}} />
+                    <td key={ci} className={[(cell || measureFilled) && 'filled', ci % beatDivision === 0 && 'ts', (ci === columns - 1 || (ci + 1) % beatDivision === 0) && 'te'].filter(Boolean).join(' ')} style={{width: `${100 / columns}%`}}>
+                      <input value={cell} onChange={e => updateCell(ri, ci, e.target.value)} onBlur={() => normalizeCell(ri, ci)} readOnly={!editMode} style={{fontSize}} />
                     </td>
                   );
                 })}
